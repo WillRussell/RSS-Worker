@@ -9,9 +9,7 @@ hosted podcast episode with a single command.
 
 - Node.js 20.10.0
 - npm
-- [`yt-dlp`](https://github.com/yt-dlp/yt-dlp#installation)
-- [FFmpeg](https://ffmpeg.org/download.html), used by `yt-dlp` to extract audio
-  and merge or remux video
+- [`yt-dlp`](https://github.com/yt-dlp/yt-dlp#installation) and [`FFmpeg`](https://ffmpeg.org/download.html)
 - An Amazon S3 bucket
 - AWS credentials that can list, read, upload, delete, and set public-read ACLs
   on objects in that bucket
