@@ -14,6 +14,18 @@ banner();
 
 const channelName = process.env['CHANNEL_NAME'];
 
+const getVideoId = (urlStr) => {
+  try {
+    const url = new URL(urlStr);
+    return (
+      url.searchParams.get('v') ||
+      url.pathname.split('/').filter(Boolean).pop()
+    );
+  } catch (error) {
+    return undefined;
+  }
+};
+
 async function getMrLive() {
   logBright('\nSearching for last MR Live...');
 
@@ -21,7 +33,19 @@ async function getMrLive() {
 
   logInfo('\nTarget URL', `${targetUrl}`);
 
-  const videoInfo = await getVideoInfo(targetUrl);
+  let videoInfo;
+
+  try {
+    videoInfo = await getVideoInfo(targetUrl);
+  } catch (error) {
+    videoInfo = {
+      id: getVideoId(targetUrl) || 'Unknown',
+      upload_date: 'Unknown',
+      duration: 'Unknown',
+    };
+    logInfo('Video metadata unavailable', 'continuing with fallback values');
+  }
+
   await downloadVideo(targetUrl);
   await uploadPodcast(videoInfo);
   await removeDownloads();
@@ -32,5 +56,4 @@ async function getMrLive() {
 }
 
 getMrLive().catch(console.error);
-
 

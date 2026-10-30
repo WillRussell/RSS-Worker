@@ -8,6 +8,7 @@ const commandGroups = [
     title: 'Create & Upload',
     commands: [
       { cmd: 'node podcastify <youtube-url>', desc: 'Transform a YouTube video into a hosted podcast episode' },
+      { cmd: 'node get-mr-live', desc: 'Find and process the latest MR Live episode' },
       { cmd: 'node videoWorker <youtube-url>', desc: 'Upload a browser-watchable video to S3' },
     ],
   },

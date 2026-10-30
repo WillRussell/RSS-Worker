@@ -63,6 +63,39 @@ const getLatestLiveShow = (channelId) => {
   return latestLiveShow;
 };
 
+const decodeXmlText = (value) =>
+  value
+    .replace(/^<!\[CDATA\[|\]\]>$/g, '')
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) =>
+      String.fromCodePoint(parseInt(code, 16))
+    )
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+
+const getDescriptionFromFeed = async (channelId, videoId) => {
+  const feedUrl =
+    `https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`;
+  const response = await fetch(feedUrl);
+
+  if (!response.ok) {
+    throw new Error(`YouTube RSS request failed with status ${response.status}`);
+  }
+
+  const feedXml = await response.text();
+  const entries = feedXml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+  const entry = entries.find((item) =>
+    item.includes(`<yt:videoId>${videoId}</yt:videoId>`)
+  );
+  const descriptionMatch =
+    entry && entry.match(/<media:description>([\s\S]*?)<\/media:description>/);
+
+  return descriptionMatch && decodeXmlText(descriptionMatch[1]);
+};
+
 module.exports.findMrLink = async (channelName) => {
   const channel = await youtube.findOne(channelName, { type: 'channel' });
   const latestLiveShow = getLatestLiveShow(channel.id);
@@ -70,11 +103,24 @@ module.exports.findMrLink = async (channelName) => {
 
   logInfo('Live Show', latestLiveShow.title);
 
-  const videoDescription = execFileSync(
-    'yt-dlp',
-    ['--skip-download', '--print', 'description', liveShowUrl],
-    { encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024 }
-  );
+  let videoDescription;
+
+  try {
+    videoDescription = await getDescriptionFromFeed(
+      channel.id,
+      latestLiveShow.id
+    );
+  } catch (error) {
+    logInfo('YouTube RSS unavailable', 'trying yt-dlp instead');
+  }
+
+  if (!videoDescription) {
+    videoDescription = execFileSync(
+      'yt-dlp',
+      ['--skip-download', '--print', 'description', liveShowUrl],
+      { encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024 }
+    );
+  }
 
   const descriptionList = videoDescription.split('\n');
   const textRow = descriptionList.find((str) =>
