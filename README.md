@@ -51,7 +51,7 @@ Environment variables:
 | `BUCKET_NAME` | Name of the S3 bucket that stores audio, video, and `rss.xml`. |
 | `BUCKET_URL` | Public base URL for the bucket or CDN, without a trailing slash. It is used to build enclosure, feed, and video URLs. |
 | `PODCAST_FEED_IMAGE` | Public URL of the image included in the podcast RSS feed. |
-| `SPONSORBLOCK_REMOVE` | Optional. Comma-separated [SponsorBlock categories](https://wiki.sponsor.ajay.app/w/Segment_Categories) cut from YouTube episodes. Defaults to `sponsor,selfpromo,intro,outro,preview,interaction` when unset; set it to `none` to keep everything. |
+| `SPONSORBLOCK_REMOVE` | Optional. Comma-separated [SponsorBlock categories](https://wiki.sponsor.ajay.app/w/Segment_Categories) cut from YouTube episodes. Defaults to `sponsor,selfpromo,intro,outro,preview,interaction` when unset; set it to `none` to keep everything. To keep everything for a single run, use `node podcastify --full <url>` instead. |
 
 The upload code assigns `public-read` to published files. The bucket must allow
 object ACLs and public reads, or `BUCKET_URL` must point to a CDN that can serve
@@ -69,6 +69,14 @@ node help
 
 ```bash
 node podcastify "https://www.youtube.com/watch?v=ofmDFkcwXxA"
+```
+
+To publish the full, uncut episode, add `--full` before or after the URL. This
+skips SponsorBlock removal for that run only, keeping the ad reads, intros,
+outros and previews:
+
+```bash
+node podcastify --full "https://www.youtube.com/watch?v=ofmDFkcwXxA"
 ```
 
 X broadcasts are supported too:

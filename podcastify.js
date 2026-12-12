@@ -4,18 +4,17 @@ const { uploadPodcast } = require('./utilities/uploadPodcast');
 const { removeDownloads } = require('./utilities/removeDownloads');
 const { updateRss } = require('./utilities/updateRss');
 const { generateXml } = require('./utilities/generateXml');
+const { parsePodcastifyArgs } = require('./utilities/parseCliArgs');
 
 const { logBright, banner } = require('./logging');
 
 banner();
 
 async function run() {
-  const args = process.argv.slice(2);
-  const url = args[0];
-  if (!url) throw new Error('Usage: node podcastify <video-url>');
+  const { url, full } = parsePodcastifyArgs(process.argv.slice(2));
 
   const videoInfo = await getVideoInfo(url);
-  await downloadVideo(url);
+  await downloadVideo(url, { sponsorBlock: !full });
   await uploadPodcast(videoInfo);
   await removeDownloads(); // Delete 'downloads' directory
   await generateXml();

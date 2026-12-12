@@ -20,6 +20,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const args = process.argv.slice(2);
 fs.writeFileSync(path.join(__dirname, 'args.json'), JSON.stringify(args));
+// Audio downloads (-x) only need their arguments recorded.
+if (args.includes('-x')) process.exit(0);
 if (!args.includes('--dump-single-json')) {
   console.error('Expected native JSON output');
   process.exit(1);
@@ -169,5 +171,43 @@ test('SponsorBlock removes ads and filler by default and can be configured', () 
   );
   for (const value of ['', 'none', 'OFF', '  ']) {
     assert.deepEqual(getSponsorBlockArgs({ SPONSORBLOCK_REMOVE: value }), []);
+  }
+});
+
+test('podcastify reads --full on either side of the URL', () => {
+  const { parsePodcastifyArgs } = require('../utilities/parseCliArgs');
+  const url = 'https://www.youtube.com/watch?v=youtube-id';
+  assert.deepEqual(parsePodcastifyArgs([url]), { url, full: false });
+  assert.deepEqual(parsePodcastifyArgs(['--full', url]), { url, full: true });
+  assert.deepEqual(parsePodcastifyArgs([url, '--full']), { url, full: true });
+});
+
+test('podcastify rejects a missing URL, extra URLs, and unknown flags', () => {
+  const { parsePodcastifyArgs } = require('../utilities/parseCliArgs');
+  const url = 'https://www.youtube.com/watch?v=youtube-id';
+  assert.throws(() => parsePodcastifyArgs([]), /^Error: Usage: node podcastify \[--full\]/);
+  assert.throws(() => parsePodcastifyArgs(['--full']), /Usage/);
+  assert.throws(() => parsePodcastifyArgs([url, url]), /Usage/);
+  assert.throws(
+    () => parsePodcastifyArgs(['--ful', url]),
+    (error) => error.message === "Unknown option '--ful'.\nUsage: node podcastify [--full] <video-url>",
+  );
+});
+
+test('downloads pass SponsorBlock removal unless it is skipped with --full', async () => {
+  const { downloadVideo } = require('../utilities/downloadVideo');
+  const original = process.env.SPONSORBLOCK_REMOVE;
+  delete process.env.SPONSORBLOCK_REMOVE;
+  const readArgs = () => JSON.parse(fs.readFileSync(path.join(fixtureDir, 'args.json')));
+  try {
+    await downloadVideo('https://www.youtube.com/watch?v=youtube-id');
+    assert.ok(readArgs().includes('--sponsorblock-remove'));
+
+    await downloadVideo('https://www.youtube.com/watch?v=youtube-id', { sponsorBlock: false });
+    assert.ok(!readArgs().includes('--sponsorblock-remove'));
+    assert.equal(readArgs().at(-1), 'https://www.youtube.com/watch?v=youtube-id');
+  } finally {
+    if (original === undefined) delete process.env.SPONSORBLOCK_REMOVE;
+    else process.env.SPONSORBLOCK_REMOVE = original;
   }
 });

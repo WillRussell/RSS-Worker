@@ -34,14 +34,18 @@ function buildProgressBar(pct, width = 20) {
   );
 }
 
-module.exports.downloadVideo = async (url) => {
+// Pass { sponsorBlock: false } (podcastify --full) to keep the full length.
+module.exports.downloadVideo = async (url, { sponsorBlock = true } = {}) => {
   logBright("\nStarting download & audio extraction...");
 
-  const sponsorBlockArgs = getSponsorBlockArgs();
-  logInfo(
-    "SponsorBlock removal",
-    sponsorBlockArgs.length ? sponsorBlockArgs[1] : "disabled",
-  );
+  const sponsorBlockArgs = sponsorBlock ? getSponsorBlockArgs() : [];
+  let sponsorBlockStatus = "skipped (--full)";
+  if (sponsorBlock) {
+    sponsorBlockStatus = sponsorBlockArgs.length
+      ? sponsorBlockArgs[1]
+      : "disabled";
+  }
+  logInfo("SponsorBlock removal", sponsorBlockStatus);
   console.log();
 
   const ytDlpArgs = [
