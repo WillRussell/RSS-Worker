@@ -1,6 +1,26 @@
 const { spawn } = require("child_process");
 const chalk = require("chalk");
-const { log, logBright } = require("../logging");
+const { log, logBright, logInfo } = require("../logging");
+
+// SponsorBlock segment categories cut from YouTube downloads unless
+// SPONSORBLOCK_REMOVE overrides them. See
+// https://wiki.sponsor.ajay.app/w/Segment_Categories
+const DEFAULT_SPONSORBLOCK_REMOVE =
+  "sponsor,selfpromo,intro,outro,preview,interaction";
+const SPONSORBLOCK_DISABLED_VALUES = ["", "none", "off"];
+
+// Read at call time: entry points load .env after this module is required.
+function getSponsorBlockArgs(env = process.env) {
+  const configured = env.SPONSORBLOCK_REMOVE;
+  const categories =
+    configured === undefined ? DEFAULT_SPONSORBLOCK_REMOVE : configured.trim();
+  if (SPONSORBLOCK_DISABLED_VALUES.includes(categories.toLowerCase())) {
+    return [];
+  }
+  return ["--sponsorblock-remove", categories];
+}
+
+module.exports.getSponsorBlockArgs = getSponsorBlockArgs;
 
 const DOWNLOAD_PROGRESS_RE =
   /\[download\]\s+([\d.]+)%(?:\s+of\s+[^\s]+\s+at\s+([\S]+)\s+ETA\s+(\S+))?/;
@@ -17,6 +37,13 @@ function buildProgressBar(pct, width = 20) {
 module.exports.downloadVideo = async (url) => {
   logBright("\nStarting download & audio extraction...");
 
+  const sponsorBlockArgs = getSponsorBlockArgs();
+  logInfo(
+    "SponsorBlock removal",
+    sponsorBlockArgs.length ? sponsorBlockArgs[1] : "disabled",
+  );
+  console.log();
+
   const ytDlpArgs = [
     "--no-playlist",
     "-f",
@@ -26,6 +53,7 @@ module.exports.downloadVideo = async (url) => {
     "-x",
     "--audio-format",
     "m4a",
+    ...sponsorBlockArgs,
     "--",
     url,
   ];

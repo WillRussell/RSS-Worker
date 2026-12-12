@@ -78,9 +78,14 @@ module.exports.uploadPodcast = async (podcastInfo) => {
 
   const video_id = get(podcastInfo, 'id') || 'Unknown';
   const upload_date = get(podcastInfo, 'upload_date') || 'Unknown';
-  let duration = get(podcastInfo, 'duration');
+  const metadataDuration = get(podcastInfo, 'duration');
+  const hasMetadataDuration =
+    Boolean(metadataDuration) && !['Unknown', 'NA'].includes(metadataDuration);
 
-  if (!duration || duration === 'Unknown' || duration === 'NA') {
+  // Measure the file itself: SponsorBlock cuts make it shorter than the
+  // source video, so the metadata duration is only a fallback.
+  let duration;
+  try {
     const { stdout } = await execFileAsync('ffprobe', [
       '-v', 'error',
       '-show_entries', 'format=duration',
@@ -90,6 +95,10 @@ module.exports.uploadPodcast = async (podcastInfo) => {
     duration = formatDuration(stdout.trim());
     if (!duration) throw new Error('Unable to determine downloaded audio duration.');
     logInfo('Duration (from downloaded audio)', duration);
+  } catch (error) {
+    if (!hasMetadataDuration) throw error;
+    duration = metadataDuration;
+    logInfo('Duration (audio probe failed, using video metadata)', duration);
   }
 
   const videoIdEncoded = encodeStr(video_id);

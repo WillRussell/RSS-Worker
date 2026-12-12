@@ -38,6 +38,8 @@ SECRET_ACCESS_KEY_ID=your-aws-secret-access-key
 BUCKET_NAME=your-s3-bucket-name
 BUCKET_URL=https://your-public-bucket-or-cdn.example.com
 PODCAST_FEED_IMAGE=https://example.com/podcast-cover.jpg
+# Optional: SponsorBlock categories to cut, or "none" to keep everything
+SPONSORBLOCK_REMOVE=sponsor,selfpromo,intro,outro,preview,interaction
 ```
 
 Environment variables:
@@ -49,6 +51,7 @@ Environment variables:
 | `BUCKET_NAME` | Name of the S3 bucket that stores audio, video, and `rss.xml`. |
 | `BUCKET_URL` | Public base URL for the bucket or CDN, without a trailing slash. It is used to build enclosure, feed, and video URLs. |
 | `PODCAST_FEED_IMAGE` | Public URL of the image included in the podcast RSS feed. |
+| `SPONSORBLOCK_REMOVE` | Optional. Comma-separated [SponsorBlock categories](https://wiki.sponsor.ajay.app/w/Segment_Categories) cut from YouTube episodes. Defaults to `sponsor,selfpromo,intro,outro,preview,interaction` when unset; set it to `none` to keep everything. |
 
 The upload code assigns `public-read` to published files. The bucket must allow
 object ACLs and public reads, or `BUCKET_URL` must point to a CDN that can serve
@@ -80,9 +83,14 @@ This command:
    `yt-dlp`.
 2. Downloads the best compatible audio and converts it to M4A in `downloads/`.
    When a source only offers video with audio, it extracts the audio from that
-   stream. Missing metadata fields use fallback values; missing duration is
-   measured from the downloaded audio with `ffprobe` (included with FFmpeg).
-3. Uploads the episode to S3 as a public object with a random key.
+   stream. Missing metadata fields use fallback values. For YouTube sources, segments tagged in the community
+   [SponsorBlock](https://sponsor.ajay.app) database (ad reads, self-promotion,
+   intros, outros, previews and like/subscribe reminders by default) are cut
+   out. See `SPONSORBLOCK_REMOVE` above.
+3. Uploads the episode to S3 as a public object with a random key. The
+   episode duration is measured from the final audio with `ffprobe` (included
+   with FFmpeg), so it reflects any SponsorBlock cuts. The video's metadata
+   duration is used only if the audio cannot be measured.
 4. Removes the local `downloads/` directory.
 5. Finds every M4A and MP3 episode in the bucket and regenerates `rss.xml`.
 6. Uploads the new public `rss.xml` to S3.
@@ -182,7 +190,7 @@ processed and the feed is regenerated.
 | Step | Module | Responsibility |
 | --- | --- | --- |
 | 1 | `getVideoInfo.js` | Fetch source metadata with `yt-dlp` without downloading the video. |
-| 2 | `downloadVideo.js` | Download and extract the best compatible audio as M4A. |
+| 2 | `downloadVideo.js` | Download and extract the best compatible audio as M4A, cutting SponsorBlock segments from YouTube sources. |
 | 3 | `uploadPodcast.js` | Upload the newest local audio file to a unique, public S3 object. |
 | 4 | `removeDownloads.js` | Remove temporary local audio files. |
 | 5 | `generateXml.js` | Read all M4A and MP3 objects from S3 and create a local `rss.xml`. |
@@ -227,5 +235,8 @@ This workflow does not add an RSS episode or modify `rss.xml`.
   and S3 upload speed.
 - The main podcast command expects a single video URL. The video command also
   passes `--no-playlist` to `yt-dlp`.
+- SponsorBlock segments are submitted by viewers after a video is published.
+  A video processed soon after it airs may have none yet; the download log
+  shows how many segments were found (`[SponsorBlock] Found N segments`).
 - Run `npm test` for metadata and audio-duration regression tests. They require
   FFmpeg/ffprobe and use local fixtures with mocked S3 uploads.

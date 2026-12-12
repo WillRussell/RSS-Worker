@@ -115,6 +115,21 @@ test('missing duration is measured from extracted audio before S3 upload', async
   assert.equal(uploaded.ContentType, 'audio/mp4');
 });
 
+test('measured audio duration wins over the uncut video metadata', async (t) => {
+  const AWS = require('aws-sdk');
+  let uploaded;
+  t.mock.method(AWS.S3.prototype, 'upload', (params) => {
+    uploaded = params;
+    return {
+      on() {},
+      send(callback) { callback(null, { Key: params.Key }); },
+    };
+  });
+  const { uploadPodcast } = require('../utilities/uploadPodcast');
+  await uploadPodcast({ id: 'youtube-id', duration: '1:00:00' });
+  assert.equal(decodeCharCodes(uploaded.Metadata.duration), '0:02');
+});
+
 test('audio probing errors stop publication before any S3 upload', async (t) => {
   const AWS = require('aws-sdk');
   const upload = t.mock.method(AWS.S3.prototype, 'upload', () => {
@@ -124,4 +139,35 @@ test('audio probing errors stop publication before any S3 upload', async (t) => 
   const { uploadPodcast } = require('../utilities/uploadPodcast');
   await assert.rejects(uploadPodcast({ id: 'broadcast-id' }), /ffprobe/);
   assert.equal(upload.mock.callCount(), 0);
+});
+
+test('audio probing errors fall back to a known metadata duration', async (t) => {
+  const AWS = require('aws-sdk');
+  let uploaded;
+  t.mock.method(AWS.S3.prototype, 'upload', (params) => {
+    uploaded = params;
+    return {
+      on() {},
+      send(callback) { callback(null, { Key: params.Key }); },
+    };
+  });
+  fs.writeFileSync('downloads/Broadcast.m4a', 'invalid audio');
+  const { uploadPodcast } = require('../utilities/uploadPodcast');
+  await uploadPodcast({ id: 'youtube-id', duration: '1:02:03' });
+  assert.equal(decodeCharCodes(uploaded.Metadata.duration), '1:02:03');
+});
+
+test('SponsorBlock removes ads and filler by default and can be configured', () => {
+  const { getSponsorBlockArgs } = require('../utilities/downloadVideo');
+  assert.deepEqual(getSponsorBlockArgs({}), [
+    '--sponsorblock-remove',
+    'sponsor,selfpromo,intro,outro,preview,interaction',
+  ]);
+  assert.deepEqual(
+    getSponsorBlockArgs({ SPONSORBLOCK_REMOVE: ' sponsor,selfpromo ' }),
+    ['--sponsorblock-remove', 'sponsor,selfpromo'],
+  );
+  for (const value of ['', 'none', 'OFF', '  ']) {
+    assert.deepEqual(getSponsorBlockArgs({ SPONSORBLOCK_REMOVE: value }), []);
+  }
 });
