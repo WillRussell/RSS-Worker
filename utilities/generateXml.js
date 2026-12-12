@@ -136,7 +136,7 @@ module.exports.generateXml = async () => {
       .up()
       .ele('itunes:summary')
       .txt(
-        `Uploaded: ${o.uploadDate}, Duration: ${o.duration}, Youtube ID: ${o.videoId}`
+        `Uploaded: ${o.uploadDate}, Duration: ${o.duration}, Video ID: ${o.videoId}`
       )
       .up()
       .ele('itunes:image', { href: podcastFeedImage })

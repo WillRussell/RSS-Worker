@@ -4,7 +4,12 @@ const fs = require('fs');
 const glob = require('glob');
 const crypto = require('crypto');
 const pathModule = require('path');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const { get } = require('lodash');
+const { formatDuration } = require('./formatDuration');
+
+const execFileAsync = promisify(execFile);
 
 const AWS = require('aws-sdk');
 const chalk = require('chalk');
@@ -71,9 +76,21 @@ module.exports.uploadPodcast = async (podcastInfo) => {
 
   const uuid = crypto.randomBytes(16).toString('hex');
 
-  const video_id = get(podcastInfo, 'id');
-  const upload_date = get(podcastInfo, 'upload_date');
-  const duration = get(podcastInfo, 'duration');
+  const video_id = get(podcastInfo, 'id') || 'Unknown';
+  const upload_date = get(podcastInfo, 'upload_date') || 'Unknown';
+  let duration = get(podcastInfo, 'duration');
+
+  if (!duration || duration === 'Unknown' || duration === 'NA') {
+    const { stdout } = await execFileAsync('ffprobe', [
+      '-v', 'error',
+      '-show_entries', 'format=duration',
+      '-of', 'default=noprint_wrappers=1:nokey=1',
+      filePath,
+    ]);
+    duration = formatDuration(stdout.trim());
+    if (!duration) throw new Error('Unable to determine downloaded audio duration.');
+    logInfo('Duration (from downloaded audio)', duration);
+  }
 
   const videoIdEncoded = encodeStr(video_id);
   const uploadDateEncoded = encodeStr(upload_date);

@@ -6,7 +6,7 @@
   "scripts": {
     "list-bucket": "node list-bucket.js",
     "interactive-delete": "node interactive-delete.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",

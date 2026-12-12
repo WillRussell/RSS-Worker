@@ -1,42 +1,36 @@
-const { exec } = require("child_process");
-const { logBright, logInfo } = require("../logging");
+const { execFile } = require('child_process');
+const { promisify } = require('util');
+const { formatDuration } = require('./formatDuration');
+const { logBright, logInfo } = require('../logging');
+
+const execFileAsync = promisify(execFile);
 
 module.exports.getVideoInfo = async (url) => {
-  logBright(`\nFetching video info...`);
+  logBright('\nFetching video info...');
 
-  // --skip-download skips downloading the video
-  // --print prints the video metadata
-  // --print-json prints the video metadata as a json string
+  // Native JSON omits unavailable fields instead of rendering bare NA values.
+  const { stdout } = await execFileAsync(
+    'yt-dlp',
+    ['--skip-download', '--no-playlist', '--dump-single-json', '--', url],
+    { maxBuffer: 5 * 1024 * 1024 }
+  );
+  const info = JSON.parse(stdout);
+  const uploadDate = String(info.upload_date || '');
+  const result = {
+    id: String(info.id || 'Unknown'),
+    uploader: info.uploader || 'Unknown',
+    title: info.title || 'Untitled episode',
+    upload_date: /^\d{8}$/.test(uploadDate)
+      ? `${uploadDate.slice(4, 6)}-${uploadDate.slice(6, 8)}-${uploadDate.slice(0, 4)}`
+      : 'Unknown',
+    duration: info.duration_string || formatDuration(info.duration) || 'Unknown',
+  };
 
-  // %(description)j will render the description as a json string
-  // %(description)s will render the description as a string
+  logInfo('Channel Name', result.uploader);
+  logInfo('Video Title', result.title);
+  logInfo('Video ID', result.id);
+  logInfo('Upload Date', result.upload_date);
+  logInfo('Duration', result.duration);
 
-  // yt-dlp template strings
-  const id = `"id":%(id)j`;
-  const title = `"title":%(title)j`;
-  const upload_date = `"upload_date":%(upload_date>%m-%d-%Y)j`;
-  const duration = `"duration":%(duration_string)j`;
-  const uploader = `"uploader":%(uploader)j`;
-
-  const dlTemplate = `{ ${id}, ${uploader}, ${title}, ${upload_date}, ${duration} }`;
-
-  const shellCommand = `yt-dlp --skip-download --print '${dlTemplate}' ${url}`;
-
-  const downloadPromise = new Promise((resolve, reject) => {
-    exec(shellCommand, { maxBuffer: 5 * 1024 * 1024 }, (err, stdout) => {
-      if (err) return reject(err);
-      const result = JSON.parse(stdout);
-      const { id, title, upload_date, duration, uploader } = result;
-
-      logInfo("Channel Name", uploader);
-      logInfo("Video Title", title);
-      logInfo("Video ID", id);
-      logInfo("Upload Date", upload_date);
-      logInfo("Duration", duration);
-
-      resolve(result);
-    });
-  });
-
-  return await downloadPromise;
+  return result;
 };

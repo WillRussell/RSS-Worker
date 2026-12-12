@@ -1,6 +1,6 @@
 # Podcastify (RSS Worker)
 
-A Node.js command-line tool that turns a YouTube video into a
+A Node.js command-line tool that turns a video supported by yt-dlp into a
 hosted podcast episode with a single command.
 
 <img width="650" alt="Podcastify example" src="https://github.com/user-attachments/assets/4eb21bed-5036-4f0c-8113-bd4af2e778b7" />
@@ -68,11 +68,20 @@ node help
 node podcastify "https://www.youtube.com/watch?v=ofmDFkcwXxA"
 ```
 
+X broadcasts are supported too:
+
+```bash
+node podcastify "https://x.com/i/broadcasts/1nKOLQMXEOlGR"
+```
+
 This command:
 
 1. Reads the video's ID, title, uploader, upload date, and duration with
    `yt-dlp`.
 2. Downloads the best compatible audio and converts it to M4A in `downloads/`.
+   When a source only offers video with audio, it extracts the audio from that
+   stream. Missing metadata fields use fallback values; missing duration is
+   measured from the downloaded audio with `ffprobe` (included with FFmpeg).
 3. Uploads the episode to S3 as a public object with a random key.
 4. Removes the local `downloads/` directory.
 5. Finds every M4A and MP3 episode in the bucket and regenerates `rss.xml`.
@@ -218,5 +227,5 @@ This workflow does not add an RSS episode or modify `rss.xml`.
   and S3 upload speed.
 - The main podcast command expects a single video URL. The video command also
   passes `--no-playlist` to `yt-dlp`.
-- The project does not currently include an automated test suite; `npm test` is
-  only the default placeholder and exits with an error.
+- Run `npm test` for metadata and audio-duration regression tests. They require
+  FFmpeg/ffprobe and use local fixtures with mocked S3 uploads.

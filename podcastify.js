@@ -12,6 +12,7 @@ banner();
 async function run() {
   const args = process.argv.slice(2);
   const url = args[0];
+  if (!url) throw new Error('Usage: node podcastify <video-url>');
 
   const videoInfo = await getVideoInfo(url);
   await downloadVideo(url);
@@ -21,8 +22,11 @@ async function run() {
   await updateRss();
 
   logBright(
-    '\nSuccess! Youtube video transformed, stored, & exposed on the updated rss'
+    '\nSuccess! Video transformed, stored, & exposed on the updated rss'
   );
 }
 
-run();
+run().catch((error) => {
+  console.error(error.message || error);
+  process.exitCode = 1;
+});

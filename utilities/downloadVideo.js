@@ -18,13 +18,15 @@ module.exports.downloadVideo = async (url) => {
   logBright("\nStarting download & audio extraction...");
 
   const ytDlpArgs = [
+    "--no-playlist",
     "-f",
-    "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio",
+    "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio/best",
     "-o",
     "./downloads/%(title)s.%(ext)s",
     "-x",
     "--audio-format",
     "m4a",
+    "--",
     url,
   ];
 
